@@ -14,15 +14,41 @@ This project is a high-performance, containerized video streaming architecture b
 
 - Future-Proofing: Architected with a roadmap to migrate from local orchestration to a Kubernetes (K8s) cluster to handle production-grade scaling and service discovery.
 
-## 🏗️ Current Milestone: The "Triple-Threat" Stack
+## 🏗️ Current Milestone: Dual-Service Architecture
 
-We have successfully implemented and synchronized three core services:
+We have successfully implemented and synchronized two specialized microservices supported by a dedicated metadata layer:
 
-1. Streaming Gateway (Node.js): A service that handles logic, ID validation, and metadata retrieval.
+1. **Video Streaming Service (Gateway & Metadata Logic)**
 
-2. Storage Interface (R2-Storage): A dedicated layer for streaming binary video buffers directly from Cloudflare R2 (S3-compatible storage).
+- The Brain: Acts as the primary entry point for user requests.
 
-3. Metadata Service (MongoDB): An automated database that seeds itself on startup.
+- The Lookup: Communicates with MongoDB to find the specific record for a given ID. It retrieves the videoPath (filename) required for the storage request.
+
+- The Coordinator: Once it has the path, it makes an internal service-to-service request to the r2-storage service.
+
+2. **R2-Storage Service (Blob Interface)**
+
+- The Muscle: A dedicated interface for Cloudflare R2 (S3-compatible blob storage).
+
+- The Streamer: It accepts a filename/path from the Streaming Service, connects to the R2 bucket, and streams the binary video buffer back through the pipeline.
+
+3. **MongoDB (Metadata Database)**
+
+- The Ledger: Stores documents containing video titles, descriptions, and—crucially—the mapping of IDs to their storage paths in the cloud.
+
+## 🔄 The "Request-to-Stream" Lifecycle
+
+1. Client Request: A user hits the endpoint with a metadata ID: `GET /video?id=5d9e...`
+
+2. Metadata Resolution: The Video Streaming Service queries MongoDB: "Who is 5d9e...?"
+
+3. Path Retrieval: MongoDB returns the document containing the storage path: { "videoPath": "sample-movie.mp4" }.
+
+4. Internal Handshake: The Video Streaming Service tells the R2-Storage Service: "I need the bytes for sample-movie.mp4."
+
+5. Cloud Fetch: The R2-Storage Service pulls the binary data from the Cloudflare R2 Bucket.
+
+6. Piped Response: The data is streamed from R2 → Storage Service → Streaming Service → User's Browser.
 
 ---
 
