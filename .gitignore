@@ -1,0 +1,26 @@
+# Dependency folders (Never upload these, they are huge)
+node_modules/
+dist/
+
+# Secret Vaults (EXTREMELY IMPORTANT - Never upload your keys!)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Operating System files
+.DS_Store
+Thumbs.db
+
+# Docker logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.dockerignore
+
+# Video files (optional)
+# If you have large .mp4 files for testing, don't upload them to GitHub.
+# Use small sample clips or exclude them:
+*.mp4
+*.mkv
