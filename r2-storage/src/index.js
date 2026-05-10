@@ -20,6 +20,9 @@ const s3 = new S3Client({
     accessKeyId: process.env.R2_ACCESS_KEY_ID,
     secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
   },
+  // Add this to handle DNS blips
+  maxAttempts: 5, // The "Try again" count
+  retryMode: "adaptive", // The "Smart timing" logic
 });
 
 app.get("/video", async (req, res) => {
