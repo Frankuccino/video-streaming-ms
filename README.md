@@ -1,6 +1,28 @@
 # Video Streaming Microservices 🎥
 
-A streamlined, containerized video streaming architecture. This project demonstrates a microservices approach to handling video metadata in **MongoDB** and streaming binary data from **Cloudflare R2 Storage**.
+## Project Overview
+
+This project is a high-performance, containerized video streaming architecture built to demonstrate the power of decoupled microservices. By separating video metadata management from binary data streaming, the system achieves a scalable and maintainable foundation.
+
+## 🎯 Evolution & Goals
+
+- This repository is an ongoing project dedicated to mastering the microservice ecosystem. It serves as a practical sandbox for:
+
+- Microservice Bootstrapping: Automating the "day-zero" setup of services, databases, and storage.
+
+- Container Orchestration: Currently managing 3 distinct microservices—each packaged as a standalone image and running as a unified stack via Docker Compose; handling video metadata in **MongoDB** and streaming binary data from **Cloudflare R2 Storage**.
+
+- Future-Proofing: Architected with a roadmap to migrate from local orchestration to a Kubernetes (K8s) cluster to handle production-grade scaling and service discovery.
+
+## 🏗️ Current Milestone: The "Triple-Threat" Stack
+
+We have successfully implemented and synchronized three core services:
+
+1. Streaming Gateway (Node.js): A service that handles logic, ID validation, and metadata retrieval.
+
+2. Storage Interface (R2-Storage): A dedicated layer for streaming binary video buffers directly from Cloudflare R2 (S3-compatible storage).
+
+3. Metadata Service (MongoDB): An automated database that seeds itself on startup.
 
 ---
 
