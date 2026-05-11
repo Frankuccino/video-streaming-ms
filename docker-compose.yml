@@ -9,9 +9,6 @@ services:
     volumes:
       # This is the 'Magic Path'. Mongo runs scripts here on startup.
       - ./db-fixtures/seed.js:/docker-entrypoint-initdb.d/seed.js:ro
-      - /tmp/r2-storage/npm-cache:/root/.npm:z
-      - ./r2-storage/src:/usr/src/app/src:z # Mount src for hot reload
-      - /usr/src/app/node_modules
     restart: always
 
   r2-storage:
@@ -21,7 +18,9 @@ services:
       dockerfile: Dockerfile-dev
     container_name: r2-storage
     volumes:
-      - ./r2-storage/src:/usr/src/app/src:z
+      - /tmp/r2-storage/npm-cache:/root/.npm:z
+      - ./r2-storage/src:/usr/src/app/src:z # Mount src for hot reload
+      - /usr/src/app/node_modules
     ports:
       - "4001:80" # Mac Port 4001 -> Container Port 80
     environment:
