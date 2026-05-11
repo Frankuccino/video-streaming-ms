@@ -84,7 +84,7 @@ async function main() {
 
   app.listen(PORT, () => {
     console.log(
-      `Gateway Online. Connected to ${VIDEO_STORAGE_HOST}:${VIDEO_STORAGE_PORT}`,
+      `Gateway Online. Connected to ${VIDEO_STORAGE_HOST}:${VIDEO_STORAGE_PORT}, how about here hmm? It's working, it really is`,
     );
   });
 }

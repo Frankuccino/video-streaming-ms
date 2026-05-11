@@ -65,5 +65,7 @@ app.get("/video", async (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`R2 Storage service (ESM) online on port ${PORT}`);
+  console.log(
+    `R2 Storage service (ESM) online on port ${PORT}, oopsie hello, hi`,
+  );
 });
