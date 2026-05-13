@@ -58,6 +58,7 @@ services:
     restart: "no" # Keep it "no" while debugging so it doesn't loop if it crashes
 
   history:
+    image: history
     build:
       context: ./history
       dockerfile: Dockerfile-dev
