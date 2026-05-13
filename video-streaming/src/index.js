@@ -21,6 +21,23 @@ requiredEnv.forEach((env) => {
 const { PORT, VIDEO_STORAGE_HOST, DBNAME, DBHOST } = process.env;
 const VIDEO_STORAGE_PORT = parseInt(process.env.VIDEO_STORAGE_PORT);
 
+function sendViewedMessage(videoPath) {
+  const postOptions = {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+  };
+
+  const req = http.request("http://history/viewed", postOptions);
+
+  req.on("close", () => console.log(`Notified history: viewed ${videoPath}`));
+  req.on("error", (err) =>
+    console.log("Failed to notify history service", err.message),
+  );
+
+  req.write(JSON.stringify({ videoPath }));
+  req.end();
+}
+
 async function main() {
   // 2. Connect to MongoDB
   const client = new MongoClient(DBHOST);
@@ -38,6 +55,7 @@ async function main() {
 
   // 3. The New Database-Driven Route
   app.get("/video", async (req, res) => {
+    console.log(`--- Request Received: ${req.method} ${req.url} ---`);
     const videoId = new ObjectId(req.query.id);
 
     if (!videoId) {
@@ -56,12 +74,16 @@ async function main() {
 
       console.log(`Translated id ${videoId} to path ${videoRecord.videoPath}.`);
 
+      if (!req.headers.range) {
+        sendViewedMessage(videoRecord.videoPath);
+      }
+
       // 5. Use the path found in the DB to talk to r2-storage
       const forwardRequest = http.request(
         {
           host: VIDEO_STORAGE_HOST,
           port: VIDEO_STORAGE_PORT,
-          path: `/video?path=${videoRecord.videoPath}`, // video path is now retrieved from database
+          path: `/video?path=${encodeURIComponent(videoRecord.videoPath)}`, // video path is now retrieved from database
           method: "GET",
           headers: req.headers,
         },
