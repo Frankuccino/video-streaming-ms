@@ -25,6 +25,10 @@ const s3 = new S3Client({
   retryMode: "adaptive", // The "Smart timing" logic
 });
 
+app.get("/", (req, res) => {
+  res.send("Hello from the R2 Cloud Storage");
+});
+
 app.get("/video", async (req, res) => {
   const videoPath = req.query.path;
   // Refactor the  R2_BUCKET_SAMPLE_FILE into the actual filename path, later will refactor to a MongoDB for id instead

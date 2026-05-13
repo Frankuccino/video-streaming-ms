@@ -32,6 +32,9 @@ async function startServer() {
   app.use(express.json());
 
   // --- Routes ---
+  app.get("/", (req, res) => {
+    res.send("Hello from the History Service!");
+  });
 
   // Health check for Docker/Kubernetes
   app.get("/health", (req, res) => res.sendStatus(200));
