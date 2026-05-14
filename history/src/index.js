@@ -1,8 +1,9 @@
 import express from "express";
 import { MongoClient } from "mongodb";
+import amqp from "amqplib";
 
 // 1. Configuration & Validation
-const { DBHOST, DBNAME, PORT = 3000 } = process.env;
+const { DBHOST, DBNAME, PORT = 3000, RABBIT } = process.env;
 
 if (!DBHOST || !DBNAME) {
   console.error(
@@ -23,13 +24,62 @@ async function getDatabase() {
   }
 }
 
+// RabbitMQ Conection Helper
+async function connectRabbit() {
+  console.log(`Connecting to RabbitMQ server at ${RABBIT}`);
+  try {
+    const connection = await amqp.connect(RABBIT);
+    console.log("🐇Succesfully Connected to RabbitMQ server");
+    const channel = await connection.createChannel();
+    console.log("Channel created successfully");
+    return channel;
+  } catch (err) {
+    console.error("Error connecting to RabbitMQ");
+    console.error(err.message);
+    throw err;
+  }
+}
+
 // 3. Application Setup
 async function startServer() {
   const db = await getDatabase();
   const videosCollection = db.collection("videos");
+  const messageChannel = await connectRabbit();
+  await messageChannel.assertQueue("viewed", { durable: true });
+
+  // --- CONSUMER LOGIC ---
+  // This replaces the logic that used to be in the  POST /viewed route
+  messageChannel.consume("viewed", async (msg) => {
+    if (msg !== null) {
+      console.log("🐇 Received message from 'viewed' queue");
+
+      try {
+        const parsedMsg = JSON.parse(msg.content.toString());
+
+        // Save to Database
+        await videosCollection.insertOne({
+          videoPath: parsedMsg.videoPath,
+          viewedAt: new Date(),
+        });
+        console.log(`🐇 History recorded via RabbitMQ: ${parsedMsg}`);
+
+        // TELL RABBITMQ: "I got it, you can delete it now."
+        messageChannel.ack(msg);
+      } catch (error) {
+        console.error("Failed to process message", err);
+      }
+    }
+  });
+
+  // --- END OF CONSUMER LOGIC ---
 
   const app = express();
   app.use(express.json());
+
+  app.use((req, res, next) => {
+    console.log(`\n🔍 Incoming Route Detected: ${req.method} ${req.url}`);
+    next();
+  });
 
   // --- Routes ---
   app.get("/", (req, res) => {
@@ -39,23 +89,23 @@ async function startServer() {
   // Health check for Docker/Kubernetes
   app.get("/health", (req, res) => res.sendStatus(200));
 
-  // Record a view
-  app.post("/viewed", async (req, res) => {
-    const { videoPath } = req.body;
+  // ? Below is the route used for Synchronous Communication
+  // app.post("/viewed", async (req, res) => {
+  //   const { videoPath } = req.body;
 
-    if (!videoPath) {
-      return res.status(400).send("videoPath is required.");
-    }
+  //   if (!videoPath) {
+  //     return res.status(400).send("videoPath is required.");
+  //   }
 
-    try {
-      await videosCollection.insertOne({ videoPath, viewedAt: new Date() });
-      console.log(`🎬 History recorded: ${videoPath}`);
-      res.sendStatus(201); // 201 Created is more semantic for POST
-    } catch (err) {
-      console.error(`Failed to record history for ${videoPath}`, err);
-      res.sendStatus(500);
-    }
-  });
+  //   try {
+  //     await videosCollection.insertOne({ videoPath, viewedAt: new Date() });
+  //     console.log(`🎬 History recorded: ${videoPath}`);
+  //     res.sendStatus(201); // 201 Created is more semantic for POST
+  //   } catch (err) {
+  //     console.error(`Failed to record history for ${videoPath}`, err);
+  //     res.sendStatus(500);
+  //   }
+  // });
 
   // Retrieve history
   app.get("/history", async (req, res) => {
