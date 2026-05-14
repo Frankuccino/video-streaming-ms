@@ -25,6 +25,11 @@ const s3 = new S3Client({
   retryMode: "adaptive", // The "Smart timing" logic
 });
 
+app.use((req, res, next) => {
+  console.log(`\n🔍 Incoming Route Detected: ${req.method} ${req.url}`);
+  next();
+});
+
 app.get("/", (req, res) => {
   res.send("Hello from the R2 Cloud Storage");
 });
