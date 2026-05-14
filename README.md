@@ -4,6 +4,10 @@
 
 This project is a high-performance, containerized video streaming architecture built to demonstrate the power of decoupled microservices. By separating video metadata management from binary data streaming, the system achieves a scalable and maintainable foundation.
 
+⚙️ Configuration
+The entire environment is orchestrated via Docker. You can view the full configuration here:
+[docker-compose.yml](docker-compose.yml)
+
 ## 🎯 Evolution & Goals
 
 - This repository is an ongoing project dedicated to mastering the microservice ecosystem. It serves as a practical sandbox for:
@@ -52,6 +56,28 @@ We have successfully implemented and synchronized two specialized microservices 
 
 ---
 
+### 📡 New Feature: Event-Driven Communication
+
+The system has been upgraded from synchronous HTTP calls to an **Asynchronous Message-Driven** architecture using **RabbitMQ**.
+
+How it works:
+
+1. **Video-Streaming (Producer)**: When a user requests a video, the service publishes a `viewed` message to a RabbitMQ exchange.
+
+2. **RabbitMQ (Message Broker)**: Acts as the intermediary, holding messages in a durable queue named `viewed`.
+
+3. **History Service (Consumer)**: Listens to the `viewed` queue and records the event in MongoDB at its own pace.
+
+Benefits of this change:
+
+- **Resilience**: The Video service no longer crashes if the History service is down.
+
+- **Performance**: Faster response times for users as database writes are handled in the background.
+
+- **Scalability**: We can easily add more services (like "Recommendations" or "Analytics") to listen to the same event without changing existing code.
+
+---
+
 ## 🚀 Tech Stack
 
 - **Runtime:** Node.js (Express)
@@ -89,8 +115,16 @@ R2_BUCKET_NAME=your-bucket-name
 This project uses a custom automation script to ensure a clean state (wiping old volumes and rebuilding). Run:
 
 ```
+docker compose up --build
+```
+
+or
+
+```
 zsh reboot.sh
 ```
+
+in the root `/main` directory with the `docker-compose.yml`.
 
 ## 📖 How to Use
 
@@ -101,6 +135,14 @@ Open your browser and navigate to:
 `http://localhost:4002/video?id=5d9e690ad76fe06a3d7ae416`
 
 The system looks up the ID in MongoDB, retrieve the associated path, and stream the video buffer directly from R2 to your browser.
+
+### Updated Logic Flow
+
+The system looks up the video ID in MongoDB, retrieves the associated storage path, and performs two actions:
+
+1. **Streaming**: It streams the video buffer directly from Cloudflare R2 to your browser.
+
+2. **Event Emission**: It publishes a viewed message to RabbitMQ via the AMQP protocol. This allows the History Service to record the view asynchronously without slowing down the video playback.
 
 ## 📂 Project Structure
 
