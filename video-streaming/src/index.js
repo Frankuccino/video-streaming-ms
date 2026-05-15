@@ -24,8 +24,6 @@ requiredEnv.forEach((env) => {
 const { PORT, VIDEO_STORAGE_HOST, DBNAME, DBHOST, RABBIT } = process.env;
 const VIDEO_STORAGE_PORT = parseInt(process.env.VIDEO_STORAGE_PORT);
 
-let messageChannel; // this stays global so it's accessible everywhere
-
 async function connectRabbit() {
   console.log(`Connecting to RabbitMQ server at ${RABBIT}`);
   try {
@@ -43,7 +41,7 @@ async function connectRabbit() {
   }
 }
 
-function sendViewedMessage(videoPath) {
+function sendViewedMessage(messageChannel, videoPath) {
   console.log(`🐇Publishing message on "viewed" queue for ${videoPath}`);
   const msg = { videoPath: videoPath };
   const jsonMsg = JSON.stringify(msg);
@@ -76,7 +74,7 @@ async function main() {
   const videosCollection = db.collection("videos");
   console.log(`Connected to database: ${DBNAME}`);
 
-  messageChannel = await connectRabbit();
+  const messageChannel = await connectRabbit();
   await messageChannel.assertQueue("viewed", { durable: true });
   console.log("🐇Ready! Connected to RabbitMQ");
 
@@ -111,7 +109,7 @@ async function main() {
 
       if (!req.headers.range) {
         // This now triggers the RabbitMQ Publish!
-        sendViewedMessage(videoRecord.videoPath);
+        sendViewedMessage(messageChannel, videoRecord.videoPath);
       }
 
       // 5. Use the path found in the DB to talk to r2-storage
