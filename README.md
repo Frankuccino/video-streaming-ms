@@ -18,41 +18,39 @@ The entire environment is orchestrated via Docker. You can view the full configu
 
 - Future-Proofing: Architected with a roadmap to migrate from local orchestration to a Kubernetes (K8s) cluster to handle production-grade scaling and service discovery.
 
-## 🏗️ Current Milestone: Dual-Service Architecture
+## 🏗️ Current Milestone: Event-Driven Pub/Sub Architecture
 
-We have successfully implemented and synchronized two specialized microservices supported by a dedicated metadata layer:
+We have evolved our system from a tightly coupled dual-service setup into a decoupled, asynchronous microservices mesh orchestrated by a message broker:
 
-1. **Video Streaming Service (Gateway & Metadata Logic)**
-
-- The Brain: Acts as the primary entry point for user requests.
-
-- The Lookup: Communicates with MongoDB to find the specific record for a given ID. It retrieves the videoPath (filename) required for the storage request.
-
-- The Coordinator: Once it has the path, it makes an internal service-to-service request to the r2-storage service.
+1. **Video Streaming Service (Gateway, Metadata Logic & Event Publisher)**
+   - **The Brain:** Acts as the primary entry point for user requests and plays video metadata from MongoDB.
+   - **The Publisher:** No longer triggers downstream services synchronously. Instead, the moment a video is successfully requested, it publishes a `viewed` event payload to the RabbitMQ Fanout Exchange and immediately finishes its job.
 
 2. **R2-Storage Service (Blob Interface)**
+   - **The Muscle:** A dedicated interface for Cloudflare R2 (S3-compatible blob storage). It accepts a filename/path from the Streaming Service, connects to the R2 bucket, and streams the binary video buffer back through the pipeline.
 
-- The Muscle: A dedicated interface for Cloudflare R2 (S3-compatible blob storage).
+3. **History Service (Asynchronous AMQP Consumer)**
+   - **The Auditor:** Subscribes to its own dedicated `history-queue` bound to the `viewed` exchange. It independently processes incoming event payloads to log a chronological playback history for users in its database.
 
-- The Streamer: It accepts a filename/path from the Streaming Service, connects to the R2 bucket, and streams the binary video buffer back through the pipeline.
+4. **Recommendation Service (Asynchronous AMQP Consumer)**
+   - **The Analyst:** Subscribes to its own dedicated `recommendations-queue` bound to the `viewed` exchange. It processes the exact same events simultaneously to update tracking metrics used for recommendation algorithms.
 
-3. **MongoDB (Metadata Database)**
+5. **RabbitMQ (Message Broker / Exchange Topology)**
+   - **The Router:** Acts as the central nervous system. Its `viewed` fanout exchange receives a single message from the Streaming Service, duplicates it instantly, and broadcasts a copy to every bound service queue.
 
-- The Ledger: Stores documents containing video titles, descriptions, and—crucially—the mapping of IDs to their storage paths in the cloud.
+6. **MongoDB (Metadata Database)**
+   - **The Ledger:** Stores documents containing video titles, descriptions, and—crucially—the mapping of IDs to their storage paths in the cloud.
 
-## 🔄 The "Request-to-Stream" Lifecycle
+---
 
-1. Client Request: A user hits the endpoint with a metadata ID: `GET /video?id=5d9e...`
+## 🔄 The Decoupled "Request-to-Stream" & Event Lifecycle
 
-2. Metadata Resolution: The Video Streaming Service queries MongoDB: "Who is 5d9e...?"
-
-3. Path Retrieval: MongoDB returns the document containing the storage path: { "videoPath": "sample-movie.mp4" }.
-
-4. Internal Handshake: The Video Streaming Service tells the R2-Storage Service: "I need the bytes for sample-movie.mp4."
-
-5. Cloud Fetch: The R2-Storage Service pulls the binary data from the Cloudflare R2 Bucket.
-
-6. Piped Response: The data is streamed from R2 → Storage Service → Streaming Service → User's Browser.
+1. **Client Request:** A user hits the streaming endpoint with a metadata ID: `GET /video?id=5d9e...`
+2. **Metadata Resolution:** The Video Streaming Service queries MongoDB: _"Who is 5d9e...?"_
+3. **Path Retrieval:** MongoDB returns the document containing the storage path: `{ "videoPath": "sample-movie.mp4" }`.
+4. **Internal Handshake & Cloud Fetch:** The Video Streaming Service requests the bytes from the R2-Storage Service, which streams the binary data from the Cloudflare R2 Bucket back to the user's browser.
+5. **Event Broadcast (Async):** Simultaneously, the Video Streaming Service fires an asynchronous payload to the RabbitMQ `viewed` exchange containing `{ "videoPath": "sample-movie.mp4" }`.
+6. **Parallel Consumption:** The RabbitMQ fanout exchange duplicates the message and pushes it into both the `history-queue` and `recommendations-queue` at the exact same time. The History and Recommendation services ingest and process their respective copies concurrently without blocking the core video playback stream.
 
 ---
 
@@ -81,10 +79,11 @@ Benefits of this change:
 ## 🚀 Tech Stack
 
 - **Runtime:** Node.js (Express)
+- **Message Broker:** RabbitMQ (with `amqplib` client driver)
 - **Database:** MongoDB (Official Image)
-- **Storage:** Cloudflare R2 (S3-compatible)
-- **Containerization:** Docker & Docker Compose
 - **Database Driver:** Native MongoDB Driver
+- **Storage:** Cloudflare R2 (S3-compatible)
+- **Containerization:** Docker & Docker Compose (Targeted Dev/Prod Multi-stage builds)
 
 ---
 
@@ -149,13 +148,31 @@ The system looks up the video ID in MongoDB, retrieves the associated storage pa
 ```
 ├── db-fixtures/           # Automated DB initialization scripts
 │   └── seed.js            # MongoDB seed data
-├── video-streaming/       # Gateway/Metadata service
-│   ├── Dockerfile
-│   └── index.js
+├── video-streaming/       # Gateway/Metadata service (Publishes events)
+│   ├── src/
+│   │   └── index.js       # Publishes 'viewed' exchange
+│   ├── package.json       # Includes amqplib, nodemon --legacy-watch
+│   ├── Dockerfile-dev
+│   └── Dockerfile-prod
 ├── r2-storage/            # The R2 Interface Service
-│   ├── Dockerfile
-│   └── index.js           # Logic for S3/R2 GetObject requests
-├── docker-compose.yml     # Service orchestration
+│   ├── src/
+│   │   └── index.js       # Logic for S3/R2 GetObject requests
+│   ├── package.json       # Includes amqplib, nodemon --legacy-watch
+│   ├── Dockerfile-dev
+│   └── Dockerfile-prod
+├── history/               # The History Service (RabbitMQ Consumer)
+│   ├── src/
+│   │   └── index.js       # Consumes 'viewed' exchange, stores to DB
+│   ├── package.json       # Includes amqplib, nodemon --legacy-watch
+│   ├── Dockerfile-dev
+│   └── Dockerfile-prod
+├── recommendations/       # The Recommendation Service (RabbitMQ Consumer)
+│   ├── src/
+│   │   └── index.js       # Consumes 'viewed' exchange, updates videos log
+│   ├── package.json       # Includes amqplib, nodemon --legacy-watch
+│   ├── Dockerfile-dev
+│   └── Dockerfile-prod
+├── docker-compose.yml     # Service orchestration (Includes RabbitMQ broker)
 ├── reboot.sh              # Automation script (down -v && up)
 └── .gitignore             # Protection for .env
 ```
