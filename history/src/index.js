@@ -45,13 +45,18 @@ async function startServer() {
   const db = await getDatabase();
   const videosCollection = db.collection("videos");
   const messageChannel = await connectRabbit();
-  await messageChannel.assertQueue("viewed", { durable: true });
+
+  await messageChannel.assertExchange("viewed", "fanout", { durable: true });
+  const historyQueue = await messageChannel.assertQueue("history-queue", {
+    durable: true,
+  });
+  await messageChannel.bindQueue(historyQueue.queue, "viewed", "");
 
   // --- CONSUMER LOGIC ---
   // This replaces the logic that used to be in the  POST /viewed route
-  messageChannel.consume("viewed", async (msg) => {
+  messageChannel.consume(historyQueue.queue, async (msg) => {
     if (msg !== null) {
-      console.log("🐇 Received message from 'viewed' queue");
+      console.log("🐇 Received message from 'viewed' exchange");
 
       try {
         const parsedMsg = JSON.parse(msg.content.toString());
