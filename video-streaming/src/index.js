@@ -42,13 +42,13 @@ async function connectRabbit() {
 }
 
 function sendViewedMessage(messageChannel, videoPath) {
-  console.log(`🐇Publishing message on "viewed" queue for ${videoPath}`);
+  console.log(`🐇Publishing message on "viewed" exchange for ${videoPath}`);
   const msg = { videoPath: videoPath };
   const jsonMsg = JSON.stringify(msg);
 
-  // We use the global messageChannel we set up in main()
   // Syntax: channel.publish(exchange, routingKey, content)
-  messageChannel.publish("", "viewed", Buffer.from(jsonMsg));
+  messageChannel.publish("viewed", "", Buffer.from(jsonMsg));
+  // We are now using the viewed exchange, and the empty string as the routing key to indicate a fanout pattern
 
   // ? Below is the Synchronous with HTTP, Above is Asynchronous with AMQP
   // const postOptions = {
@@ -75,7 +75,8 @@ async function main() {
   console.log(`Connected to database: ${DBNAME}`);
 
   const messageChannel = await connectRabbit();
-  await messageChannel.assertQueue("viewed", { durable: true });
+  await messageChannel.assertExchange("viewed", "fanout", { durable: true });
+  // await messageChannel.assertQueue("viewed", { durable: true });
   console.log("🐇Ready! Connected to RabbitMQ");
 
   // ---------------- Routes ----------------
