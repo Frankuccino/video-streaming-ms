@@ -35,3 +35,6 @@ yarn-error.log*
 # Crash logs
 crash.log
 crash.*.log
+
+# Secret Kubernetes Cluster credentials
+remote-k3s.yaml

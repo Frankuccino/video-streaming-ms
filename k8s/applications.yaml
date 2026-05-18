@@ -1,0 +1,250 @@
+---
+# ==========================================
+# 1. R2 STORAGE SERVICE
+# ==========================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: r2-storage
+  labels:
+    app: r2-storage
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: r2-storage
+  template:
+    metadata:
+      labels:
+        app: r2-storage
+    spec:
+      imagePullSecrets:
+        - name: aws-ecr-secret
+      containers:
+        - name: r2-storage
+          image: 260083530966.dkr.ecr.ap-southeast-1.amazonaws.com/flixtube:r2-storage-prod
+          ports:
+            - containerPort: 80
+          env:
+            - name: PORT
+              value: "80"
+            - name: NODE_ENV
+              value: "production"
+            - name: R2_ENDPOINT
+              valueFrom:
+                secretKeyRef:
+                  name: flixtube-secrets
+                  key: R2_ENDPOINT
+            - name: R2_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: flixtube-secrets
+                  key: R2_ACCESS_KEY_ID
+            - name: R2_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: flixtube-secrets
+                  key: R2_SECRET_ACCESS_KEY
+            - name: R2_BUCKET_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: flixtube-secrets
+                  key: R2_BUCKET_NAME
+          resources:
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: r2-storage
+spec:
+  type: ClusterIP
+  ports:
+    - port: 80
+      targetPort: 80
+  selector:
+    app: r2-storage
+
+---
+# ==========================================
+# 2. VIDEO STREAMING SERVICE (Gateway)
+# ==========================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: video-streaming
+  labels:
+    app: video-streaming
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: video-streaming
+  template:
+    metadata:
+      labels:
+        app: video-streaming
+    spec:
+      imagePullSecrets:
+        - name: aws-ecr-secret
+      containers:
+        - name: video-streaming
+          image: 260083530966.dkr.ecr.ap-southeast-1.amazonaws.com/flixtube:video-streaming-prod
+          ports:
+            - containerPort: 80
+          env:
+            - name: PORT
+              value: "80"
+            - name: NODE_ENV
+              value: "production"
+            - name: DBHOST
+              value: "mongodb://db:27017"
+            - name: DBNAME
+              value: "video-streaming"
+            - name: VIDEO_STORAGE_HOST
+              value: "r2-storage"
+            - name: VIDEO_STORAGE_PORT
+              value: "80"
+            - name: RABBIT
+              value: "amqp://guest:guest@rabbit:5672"
+          resources:
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: video-streaming
+spec:
+  type: NodePort
+  ports:
+    - port: 80
+      targetPort: 80
+      nodePort: 30002
+  selector:
+    app: video-streaming
+
+---
+# ==========================================
+# 3. HISTORY SERVICE
+# ==========================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: history
+  labels:
+    app: history
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: history
+  template:
+    metadata:
+      labels:
+        app: history
+    spec:
+      imagePullSecrets:
+        - name: aws-ecr-secret
+      containers:
+        - name: history
+          image: 260083530966.dkr.ecr.ap-southeast-1.amazonaws.com/flixtube:history-prod
+          ports:
+            - containerPort: 80
+          env:
+            - name: PORT
+              value: "80"
+            - name: NODE_ENV
+              value: "production"
+            - name: DBHOST
+              value: "mongodb://db:27017"
+            - name: DBNAME
+              value: "history"
+            - name: RABBIT
+              value: "amqp://guest:guest@rabbit:5672"
+          resources:
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: history
+spec:
+  type: ClusterIP
+  ports:
+    - port: 80
+      targetPort: 80
+  selector:
+    app: history
+
+---
+# ==========================================
+# 4. RECOMMENDATIONS SERVICE
+# ==========================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: recommendations
+  labels:
+    app: recommendations
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: recommendations
+  template:
+    metadata:
+      labels:
+        app: recommendations
+    spec:
+      imagePullSecrets:
+        - name: aws-ecr-secret
+      containers:
+        - name: recommendations
+          image: 260083530966.dkr.ecr.ap-southeast-1.amazonaws.com/flixtube:recommendations-prod
+          ports:
+            - containerPort: 80
+          env:
+            - name: PORT
+              value: "80"
+            - name: NODE_ENV
+              value: "production"
+            - name: DBHOST
+              value: "mongodb://db:27017"
+            - name: DBNAME
+              value: "recommendations"
+            - name: RABBIT
+              value: "amqp://guest:guest@rabbit:5672"
+          resources:
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: recommendations
+spec:
+  type: ClusterIP
+  ports:
+    - port: 80
+      targetPort: 80
+  selector:
+    app: recommendations
