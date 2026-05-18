@@ -24,3 +24,14 @@ yarn-error.log*
 # Use small sample clips or exclude them:
 *.mp4
 *.mkv
+
+# Local terraform directories
+.terraform/
+
+# Do not commit clone/backup/state files
+*.tfstate
+*.tfstate.*
+
+# Crash logs
+crash.log
+crash.*.log
